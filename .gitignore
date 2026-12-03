@@ -13,3 +13,6 @@
 .idea/
 .DS_Store
 Thumbs.db
+
+# AI 工作记忆（本地，不提交）
+.workbuddy/

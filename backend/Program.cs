@@ -75,15 +75,19 @@ namespace DbxFavorites
                     Respond(id, null, new RpcError(-32001, "DBX and plugin do not share a protocol version"));
                     return;
                 }
-                // The host rejects an identity mismatch, so the environment is authoritative and the
-                // initialize payload is only a fallback for hosts that do not set it.
+                // The host verifies identity against the manifest, so echo back exactly what the
+                // host announced. The initialize payload carries the authoritative plugin id/version
+                // on every supported host; the environment variables are only a last-resort fallback
+                // for older hosts, and must never produce an empty identity that fails the handshake.
                 var announced = Values.AsMap(Values.Get(parameters, "plugin"));
+                var pluginId = Values.Str(Values.Get(announced, "id"), Env("DBX_PLUGIN_ID"));
+                var pluginVersion = Values.Str(Values.Get(announced, "version"), Env("DBX_PLUGIN_VERSION"));
                 Respond(id, Values.Map(
                     "protocolVersion", 1,
                     "capabilities", new List<object>(),
                     "plugin", Values.Map(
-                        "id", Values.Str(Values.Get(announced, "id"), Env("DBX_PLUGIN_ID")),
-                        "version", Values.Str(Values.Get(announced, "version"), Env("DBX_PLUGIN_VERSION")))), null);
+                        "id", pluginId,
+                        "version", pluginVersion)), null);
                 return;
             }
 

@@ -30,6 +30,11 @@ namespace DbxFavorites
         public static Store Open(string directory)
         {
             var store = new Store();
+            // DBX 0.6.73+ injects DBX_PLUGIN_DATA_DIR as a Windows verbatim long path ("\\?\C:\..."),
+            // which .NET Framework 4's Directory.CreateDirectory/Path.Combine reject with
+            // "路径中具有非法字符". Strip the verbatim prefix (and the UNC variant) before use so
+            // the store can open regardless of how the host canonicalizes the data directory.
+            directory = NormalizeDataDirectory(directory);
             store.FilePath = Path.Combine(directory, "favorites-store.json");
             store.Data = Defaults();
             if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
@@ -57,6 +62,19 @@ namespace DbxFavorites
                 }
             }
             return store;
+        }
+
+        // Strip the Windows "\\?\" verbatim prefix (and "\\?\UNC\" -> "\\") that DBX 0.6.73+ writes
+        // into DBX_PLUGIN_DATA_DIR. .NET Framework's file APIs throw ArgumentException on these, so
+        // we normalize to a regular rooted path before any file/directory operation.
+        static string NormalizeDataDirectory(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+                return @"\\" + path.Substring(@"\\?\UNC\".Length);
+            if (path.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase))
+                return path.Substring(@"\\?\".Length);
+            return path;
         }
 
         static Dictionary<string, object> Defaults()
